@@ -1,0 +1,149 @@
+{
+  "meta": {
+    "sim_id": "test_competition_001",
+    "timestamp": "2026-04-22T10:00:00Z"
+  },
+  "network": {
+    "nodes": [
+      {
+        "id": "node_A",
+        "name": "主基地",
+        "type": "hub",
+        "capacity": 15000
+      },
+      {
+        "id": "node_B",
+        "name": "北部前哨",
+        "type": "outpost", 
+        "capacity": 4000
+      },
+      {
+        "id": "node_C",
+        "name": "南部前哨",
+        "type": "outpost",
+        "capacity": 4000
+      },
+      {
+        "id": "node_D",
+        "name": "东部村庄",
+        "type": "village",
+        "capacity": 1500
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge_AB",
+        "from": "node_A",
+        "to": "node_B",
+        "distance": 100.0,
+        "condition": 0.9,
+        "danger_level": 0.0,
+        "blocked": false,
+        "one_way": false
+      },
+      {
+        "id": "edge_AC",
+        "from": "node_A",
+        "to": "node_C",
+        "distance": 120.0,
+        "condition": 0.7,
+        "danger_level": 0.2,
+        "blocked": false,
+        "one_way": false
+      },
+      {
+        "id": "edge_BD",
+        "from": "node_B",
+        "to": "node_D",
+        "distance": 80.0,
+        "condition": 0.5,
+        "danger_level": 0.4,
+        "blocked": false,
+        "one_way": false
+      },
+      {
+        "id": "edge_CD",
+        "from": "node_C",
+        "to": "node_D",
+        "distance": 90.0,
+        "condition": 0.6,
+        "danger_level": 0.3,
+        "blocked": false,
+        "one_way": false
+      }
+    ]
+  },
+  "inventory": {
+    "node_A": {
+      "supplies": {
+        "ammo_762": 8000,
+        "fuel": 12000,
+        "food": 3000,
+        "meds": 500
+      },
+      "equipment": {
+        "truck_m35": 2,
+        "jeep_wrangler": 1
+      }
+    }
+  },
+  "fleet_templates": {
+    "truck_m35": {
+      "speed": 60.0,
+      "capacity": 5.0,
+      "fuel_consume": 0.3,
+      "tags": ["轮式", "运输"]
+    },
+    "jeep_wrangler": {
+      "speed": 80.0,
+      "capacity": 1.0,
+      "fuel_consume": 0.5,
+      "tags": ["轮式", "运输", "快速"]
+    }
+  },
+  "tasks": [
+    {
+      "id": "task_high_priority",
+      "type": "supply",
+      "item": "ammo_762",
+      "quantity": 3.0,
+      "origin": "node_A",
+      "destination": "node_D",
+      "priority": 3,
+      "assigned_fleet": null,
+      "assigned_specific_fleet_id": null,
+      "route_override": null,
+      "deadline": 24.0
+    },
+    {
+      "id": "task_medium_priority",
+      "type": "supply",
+      "item": "meds",
+      "quantity": 0.5,
+      "origin": "node_A",
+      "destination": "node_B",
+      "priority": 2,
+      "assigned_fleet": "truck_m35",
+      "assigned_specific_fleet_id": null,
+      "route_override": null,
+      "deadline": 12.0
+    },
+    {
+      "id": "task_low_priority",
+      "type": "supply",
+      "item": "food",
+      "quantity": 2.0,
+      "origin": "node_A",
+      "destination": "node_C",
+      "priority": 1,
+      "assigned_fleet": null,
+      "assigned_specific_fleet_id": null,
+      "route_override": null,
+      "deadline": 36.0
+    }
+  ],
+  "global_modifiers": {
+    "weather_factor": 1.0,
+    "attrition_base": 0.015
+  }
+}

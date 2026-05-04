@@ -1,0 +1,116 @@
+{
+  "meta": {
+    "sim_id": "test_simple_001",
+    "timestamp": "2026-04-22T10:00:00Z"
+  },
+  "network": {
+    "nodes": [
+      {
+        "id": "node_A",
+        "name": "巴格拉姆基地",
+        "type": "hub",
+        "capacity": 10000
+      },
+      {
+        "id": "node_B", 
+        "name": "前哨站",
+        "type": "outpost",
+        "capacity": 5000
+      },
+      {
+        "id": "node_C",
+        "name": "村庄",
+        "type": "village",
+        "capacity": 2000
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge_AB",
+        "from": "node_A",
+        "to": "node_B",
+        "distance": 120.5,
+        "condition": 0.8,
+        "danger_level": 0.1,
+        "blocked": false,
+        "one_way": false
+      },
+      {
+        "id": "edge_BC",
+        "from": "node_B",
+        "to": "node_C",
+        "distance": 80.3,
+        "condition": 0.6,
+        "danger_level": 0.3,
+        "blocked": false,
+        "one_way": false
+      },
+      {
+        "id": "edge_AC",
+        "from": "node_A",
+        "to": "node_C",
+        "distance": 180.0,
+        "condition": 0.4,
+        "danger_level": 0.5,
+        "blocked": false,
+        "one_way": false
+      }
+    ]
+  },
+  "inventory": {
+    "node_A": {
+      "supplies": {
+        "ammo_762": 5000,
+        "fuel": 10000,
+        "food": 2000
+      },
+      "equipment": {
+        "truck_m35": 2,
+        "helo_uh60": 1
+      }
+    },
+    "node_B": {
+      "supplies": {
+        "ammo_762": 1000,
+        "fuel": 3000,
+        "food": 500
+      },
+      "equipment": {
+        "truck_m35": 1
+      }
+    }
+  },
+  "fleet_templates": {
+    "truck_m35": {
+      "speed": 60.0,
+      "capacity": 5.0,
+      "fuel_consume": 0.3,
+      "tags": ["轮式", "运输"]
+    },
+    "helo_uh60": {
+      "speed": 250.0,
+      "capacity": 2.0,
+      "fuel_consume": 2.5,
+      "tags": ["飞行", "运输", "北约"]
+    }
+  },
+  "tasks": [
+    {
+      "id": "task_001",
+      "type": "supply",
+      "item": "ammo_762",
+      "quantity": 1000,
+      "origin": "node_A",
+      "destination": "node_C",
+      "priority": 1,
+      "assigned_fleet": null,
+      "assigned_specific_fleet_id": null,
+      "route_override": null,
+      "deadline": 48.0
+    }
+  ],
+  "global_modifiers": {
+    "weather_factor": 0.9,
+    "attrition_base": 0.02
+  }
+}
