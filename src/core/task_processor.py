@@ -93,7 +93,7 @@ class TaskProcessor:
             if not fleet:
                 return None, None, f"指定运力 {task.assigned_specific_fleet_id} 不存在"
             
-            if not fleet.can_assign_task(task.type, task.quantity):
+            if not fleet.can_assign_task(task.type, task.quantity, check_tags=False):
                 return None, None, f"指定运力 {task.assigned_specific_fleet_id} 不可用"
             
             # 完全手动模式：必须指定路径
@@ -157,7 +157,8 @@ class TaskProcessor:
     def _lock_resources(self, task: Task, fleet_instance: FleetInstance) -> bool:
         """锁定资源（物资和运力）"""
         # 扣除物资
-        if not self.inventory_manager.deduct_supply(task.origin, task.item, task.quantity):
+        success, msg = self.inventory_manager.deduct_supply(task.origin, task.item, task.quantity)
+        if not success:
             return False
         
         # 分配运力
@@ -228,6 +229,8 @@ class TaskProcessor:
             edge = edge_map.get((u, v))
             if edge:
                 edges.append(edge)
+            else:
+                print(f"[WARN] 路径段 ({u} -> {v}) 缺少边定义，损耗计算将跳过此段")
         
         return edges
     

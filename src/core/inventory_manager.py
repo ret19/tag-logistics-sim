@@ -27,21 +27,24 @@ class InventoryManager:
         
         return True, ""
     
-    def deduct_supply(self, node_id: str, item: str, quantity: float) -> bool:
-        """扣除物资"""
+    def deduct_supply(self, node_id: str, item: str, quantity: float) -> Tuple[bool, str]:
+        """扣除物资
+
+        返回: (是否成功, 错误消息)
+        """
         node_inv = self.current_inventory.get(node_id)
         if not node_inv:
-            return False
-        
+            return False, f"节点 {node_id} 不存在"
+
         supplies = node_inv.get("supplies", {})
         if item not in supplies:
-            return False
-        
+            return False, f"物品 {item} 在节点 {node_id} 不存在"
+
         if supplies[item] < quantity:
-            return False
-        
+            return False, f"物品 {item} 数量不足: {supplies[item]}/{quantity}"
+
         supplies[item] -= quantity
-        return True
+        return True, ""
     
     def add_supply(self, node_id: str, item: str, quantity: float) -> bool:
         """添加物资"""

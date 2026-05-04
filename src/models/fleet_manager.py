@@ -26,17 +26,20 @@ class FleetInstance:
     fuel_remaining: float = 100.0  # 剩余燃料百分比
     eta: float = 0.0  # 预计到达时间
     
-    def can_assign_task(self, task_type: str, required_capacity: float) -> bool:
-        """检查是否可以分配任务"""
+    def can_assign_task(self, task_type: str, required_capacity: float, check_tags: bool = True) -> bool:
+        """检查是否可以分配任务
+
+        check_tags=False 时跳过"运输"标签检查，用于完全手动模式
+        """
         if self.state not in [FleetState.IDLE, FleetState.ASSIGNED]:
             return False
-        
-        if "运输" not in self.template.tags:
+
+        if check_tags and "运输" not in self.template.tags:
             return False
-        
+
         if self.template.capacity < required_capacity:
             return False
-        
+
         return True
     
     def assign_task(self, task_id: str, load: float):
