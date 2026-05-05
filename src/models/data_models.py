@@ -135,5 +135,6 @@ class InputData(BaseModel):
     global_modifiers: GlobalModifiers = Field(default_factory=GlobalModifiers)
     rules: Optional[RulesData] = Field(None, description="标签驱动规则 (来自 Godot RuleEngine)")
     item_tags: Dict[str, List[str]] = Field(default_factory=dict, description="物资名 → 标签列表")
+    game_state: Dict[str, float] = Field(default_factory=dict, description="Godot GameState 数值快照 (morale/funds/command_points/day/flag:xxx)")
 
     model_config = ConfigDict(extra="allow")  # 遵守无关数据容忍原则

@@ -80,15 +80,20 @@ class PathPlanner:
         self, start: str, end: str,
         fleet_tags: List[str],
         item_tags: Optional[List[str]] = None,
-        tag_matcher = None
+        tag_matcher = None,
+        game_state: Optional[Dict] = None
     ) -> Tuple[List[str], float]:
         """寻找最短路径（使用标签规则计算边权重）
 
         fleet_tags: 运力标签
         item_tags: 物资标签
         tag_matcher: TagMatcher 实例（有规则时使用；None 则退化为普通寻路）
+        game_state: GameState 数值快照（morale/funds/command_points/day），用于规则条件
 
-        策略：通过 restricted_view 排除被标签规则阻断的边，其余边使用标签修正权重
+        策略：
+          1. evaluate_edge() → blocked / speed_multiplier / extra_attrition
+          2. evaluate_movement() → can_pass / speed_multiplier / max_concurrent
+          3. 两者任一阻止则排除该边；两者 speed_multiplier 叠乘
 
         返回: (路径节点序列, 总实际距离)
         """
@@ -104,12 +109,22 @@ class PathPlanner:
 
         for u, v, attrs in self.graph.edges(data=True):
             edge_tags = attrs.get("edge_tags", [])
-            effects = tag_matcher.evaluate_edge(edge_tags, fleet_tags, item_tags)
 
-            if effects["blocked"]:
+            # edge_modifiers
+            edge_effects = tag_matcher.evaluate_edge(
+                edge_tags, fleet_tags, item_tags, game_state=game_state
+            )
+            # movement_rules（can_pass + speed_multiplier）
+            move_effects = tag_matcher.evaluate_movement(
+                edge_tags, fleet_tags, [], game_state=game_state
+            )
+
+            blocked = edge_effects["blocked"] or not move_effects["can_pass"]
+            if blocked:
                 blocked_edges.append((u, v))
             else:
-                sm = effects["speed_multiplier"]
+                # 两套规则的速度修正叠乘
+                sm = edge_effects["speed_multiplier"] * move_effects["speed_multiplier"]
                 if sm <= 0:
                     blocked_edges.append((u, v))
                 else:
@@ -130,6 +145,14 @@ class PathPlanner:
                 u, v = path[i], path[i + 1]
                 edge_data = self.graph[u][v]
                 total_distance += edge_data["distance"]
+
+            # can_land 检查：目的地 depot 能否降落
+            dest_tags = self.graph.nodes[end].get("tags", [])
+            landing = tag_matcher.evaluate_movement(
+                [], fleet_tags, dest_tags, game_state=game_state
+            )
+            if not landing["can_pass"]:
+                return [], float("inf")
 
             return path, total_distance
         except (nx.NetworkXNoPath, nx.NodeNotFound):

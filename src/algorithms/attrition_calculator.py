@@ -83,11 +83,13 @@ class AttritionCalculator:
         modifiers: GlobalModifiers,
         item_tags: List[str],
         fleet_tags: List[str],
-        tag_matcher: Any = None
+        tag_matcher: Any = None,
+        game_state: Optional[Dict] = None
     ) -> Tuple[float, float, Dict[str, float]]:
         """计算总损耗（使用标签规则）
 
         tag_matcher: TagMatcher 实例（有规则时使用；None 则退化到 calculate_total_loss）
+        game_state: GameState 数值快照，用于规则中的 game_state 条件
         """
         if not route_edges or total_distance <= 0:
             return sent_quantity, 0.0, {}
@@ -106,7 +108,7 @@ class AttritionCalculator:
         for edge in route_edges:
             edge_tags = getattr(edge, 'tags', [])
             attrition_effects = tag_matcher.evaluate_attrition(
-                item_tags, edge_tags, fleet_tags
+                item_tags, edge_tags, fleet_tags, game_state=game_state
             )
             extra = attrition_effects.get("extra_attrition", 0.0)
 
@@ -161,11 +163,13 @@ class AttritionCalculator:
         weather_factor: float = 1.0,
         fleet_tags: Optional[List[str]] = None,
         item_tags: Optional[List[str]] = None,
-        tag_matcher: Any = None
+        tag_matcher: Any = None,
+        game_state: Optional[Dict] = None
     ) -> float:
         """计算行驶时间（使用标签规则，逐边计算）
 
         travel_time = sum(edge.distance / (speed * weather * edge_speed_multiplier))
+        game_state: GameState 数值快照，用于规则中的 game_state 条件
         """
         if fleet_tags is None:
             fleet_tags = []
@@ -181,7 +185,9 @@ class AttritionCalculator:
         total_time = 0.0
         for edge in route_edges:
             edge_tags = getattr(edge, 'tags', [])
-            effects = tag_matcher.evaluate_edge(edge_tags, fleet_tags, item_tags)
+            effects = tag_matcher.evaluate_edge(
+                edge_tags, fleet_tags, item_tags, game_state=game_state
+            )
             sm = effects.get("speed_multiplier", 1.0)
             if sm <= 0:
                 return float("inf")

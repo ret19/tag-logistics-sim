@@ -48,7 +48,8 @@ class SimulationEngine:
             self.path_planner,
             input_data.global_modifiers,
             self.tag_matcher,
-            input_data.item_tags
+            input_data.item_tags,
+            input_data.game_state
         )
         
         # 设置元数据

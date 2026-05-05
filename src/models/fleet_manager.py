@@ -69,10 +69,30 @@ class FleetInstance:
 
 class FleetManager:
     """运力管理器"""
-    
+
     def __init__(self):
         self.instances: Dict[str, FleetInstance] = {}
         self._global_counter: int = 0
+        self._edge_usage: Dict[str, int] = {}  # edge_id → 当前并发数
+
+    # ==================== 边并发追踪 ====================
+
+    def can_use_edge(self, edge_id: str, max_concurrent: int) -> bool:
+        """检查边是否还有并发余量。max_concurrent=0 表示无限制。"""
+        if max_concurrent <= 0:
+            return True
+        return self._edge_usage.get(edge_id, 0) < max_concurrent
+
+    def reserve_edges(self, edge_ids: List[str]):
+        """预留边容量"""
+        for eid in edge_ids:
+            self._edge_usage[eid] = self._edge_usage.get(eid, 0) + 1
+
+    def release_edges(self, edge_ids: List[str]):
+        """释放边容量"""
+        for eid in edge_ids:
+            if eid in self._edge_usage:
+                self._edge_usage[eid] = max(0, self._edge_usage[eid] - 1)
     
     def generate_fleet_id(self, template_name: str) -> str:
         """生成运力ID，遵循确定性规则"""
