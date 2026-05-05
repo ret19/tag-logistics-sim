@@ -8,6 +8,7 @@ from ..models.data_models import InputData
 from ..models.fleet_manager import FleetManager
 from ..models.output_models import OutputData, TaskResult, FleetStatus, LogEntry
 from ..algorithms.path_planner import PathPlanner
+from ..algorithms.tag_matcher import TagMatcher
 from .inventory_manager import InventoryManager
 from .task_processor import TaskProcessor
 
@@ -30,12 +31,24 @@ class SimulationEngine:
             input_data.fleet_templates
         )
         
+        # 初始化标签匹配器
+        rules_dict = None
+        if input_data.rules:
+            rules_dict = {
+                "edge_modifiers": [r.model_dump(exclude_none=True) for r in input_data.rules.edge_modifiers],
+                "attrition_rules": [r.model_dump(exclude_none=True) for r in input_data.rules.attrition_rules],
+                "movement_rules": [r.model_dump(exclude_none=True) for r in input_data.rules.movement_rules],
+            }
+        self.tag_matcher = TagMatcher(rules_dict)
+
         # 初始化任务处理器
         self.task_processor = TaskProcessor(
             self.inventory_manager,
             self.fleet_manager,
             self.path_planner,
-            input_data.global_modifiers
+            input_data.global_modifiers,
+            self.tag_matcher,
+            input_data.item_tags
         )
         
         # 设置元数据

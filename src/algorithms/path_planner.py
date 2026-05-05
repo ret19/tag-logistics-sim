@@ -1,37 +1,40 @@
-from typing import List, Tuple, Optional, Dict
+from typing import List, Tuple, Optional, Dict, Callable
 import networkx as nx
+from networkx.classes.function import restricted_view
 from ..models.data_models import Network, Edge
 
 
 class PathPlanner:
     """路径规划器"""
-    
+
     def __init__(self, network: Network):
         self.network = network
         self.graph = self._build_graph()
-    
+
     def _build_graph(self):
         """构建网络图"""
         G = nx.DiGraph() if any(e.one_way for e in self.network.edges) else nx.Graph()
-        
+
         # 添加节点
         for node in self.network.nodes:
-            G.add_node(node.id)
-        
+            G.add_node(node.id, tags=getattr(node, 'tags', []))
+
         # 添加边
         for edge in self.network.edges:
             if edge.blocked:
                 continue  # 跳过阻断的边
-            
+
             weight = self._calculate_edge_weight(edge)
-            
-            G.add_edge(edge.from_node, edge.to_node, 
-                      weight=weight, 
+            edge_tags = getattr(edge, 'tags', [])
+
+            G.add_edge(edge.from_node, edge.to_node,
+                      weight=weight,
                       distance=edge.distance,
                       condition=edge.condition,
                       danger_level=edge.danger_level,
-                      edge_id=edge.id)
-            
+                      edge_id=edge.id,
+                      edge_tags=edge_tags)
+
             # 如果是双向边且不是单向的，添加反向边
             if not edge.one_way:
                 G.add_edge(edge.to_node, edge.from_node,
@@ -39,27 +42,26 @@ class PathPlanner:
                           distance=edge.distance,
                           condition=edge.condition,
                           danger_level=edge.danger_level,
-                          edge_id=edge.id)
-        
+                          edge_id=edge.id,
+                          edge_tags=edge_tags)
+
         return G
-    
+
     def _calculate_edge_weight(self, edge: Edge) -> float:
         """计算边权重
-        
+
         根据规范文档§4.1: weight = distance / condition
         condition为0时，权重设为无穷大
         """
         if edge.condition <= 0:
             return float("inf")
-        
+
         return edge.distance / edge.condition
-    
+
     def find_shortest_path(self, start: str, end: str) -> Tuple[List[str], float]:
-        """寻找最短路径
-        
-        返回: (路径节点序列, 总折算距离)
-        
-        注意: 这里使用的是折算后的权重距离，不是实际距离
+        """寻找最短路径（不使用标签规则，向后兼容）
+
+        返回: (路径节点序列, 总实际距离)
         """
         try:
             path = nx.shortest_path(self.graph, start, end, weight="weight")
@@ -69,7 +71,66 @@ class PathPlanner:
                 u, v = path[i], path[i + 1]
                 edge_data = self.graph[u][v]
                 total_distance += edge_data["distance"]
-            
+
+            return path, total_distance
+        except (nx.NetworkXNoPath, nx.NodeNotFound):
+            return [], float("inf")
+
+    def find_shortest_path_with_tags(
+        self, start: str, end: str,
+        fleet_tags: List[str],
+        item_tags: Optional[List[str]] = None,
+        tag_matcher = None
+    ) -> Tuple[List[str], float]:
+        """寻找最短路径（使用标签规则计算边权重）
+
+        fleet_tags: 运力标签
+        item_tags: 物资标签
+        tag_matcher: TagMatcher 实例（有规则时使用；None 则退化为普通寻路）
+
+        策略：通过 restricted_view 排除被标签规则阻断的边，其余边使用标签修正权重
+
+        返回: (路径节点序列, 总实际距离)
+        """
+        if item_tags is None:
+            item_tags = []
+
+        if tag_matcher is None or not tag_matcher.has_rules:
+            return self.find_shortest_path(start, end)
+
+        # 1. 识别被标签规则阻断的边 + 计算权重
+        blocked_edges = []
+        edge_key = "_tag_w"
+
+        for u, v, attrs in self.graph.edges(data=True):
+            edge_tags = attrs.get("edge_tags", [])
+            effects = tag_matcher.evaluate_edge(edge_tags, fleet_tags, item_tags)
+
+            if effects["blocked"]:
+                blocked_edges.append((u, v))
+            else:
+                sm = effects["speed_multiplier"]
+                if sm <= 0:
+                    blocked_edges.append((u, v))
+                else:
+                    self.graph[u][v][edge_key] = attrs["distance"] / sm
+
+        # 2. 构建排除阻断边的视图
+        if blocked_edges:
+            view = restricted_view(self.graph, [], blocked_edges)
+        else:
+            view = self.graph
+
+        # 3. 寻路
+        try:
+            path = nx.dijkstra_path(view, start, end, weight=edge_key)
+            # 计算实际距离
+            total_distance = 0.0
+            for i in range(len(path) - 1):
+                u, v = path[i], path[i + 1]
+                edge_data = self.graph[u][v]
+                total_distance += edge_data["distance"]
+
             return path, total_distance
         except (nx.NetworkXNoPath, nx.NodeNotFound):
             return [], float("inf")

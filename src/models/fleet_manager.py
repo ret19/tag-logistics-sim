@@ -34,7 +34,7 @@ class FleetInstance:
         if self.state not in [FleetState.IDLE, FleetState.ASSIGNED]:
             return False
 
-        if check_tags and "运输" not in self.template.tags:
+        if check_tags and "transport" not in self.template.tags:
             return False
 
         if self.template.capacity < required_capacity:

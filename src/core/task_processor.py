@@ -5,23 +5,28 @@ from ..models.output_models import TaskResult, LossDetail
 from .inventory_manager import InventoryManager
 from ..algorithms.path_planner import PathPlanner
 from ..algorithms.attrition_calculator import AttritionCalculator
+from ..algorithms.tag_matcher import TagMatcher
 import copy
 
 
 class TaskProcessor:
     """任务处理器"""
-    
+
     def __init__(
         self,
         inventory_manager: InventoryManager,
         fleet_manager: FleetManager,
         path_planner: PathPlanner,
-        global_modifiers: GlobalModifiers
+        global_modifiers: GlobalModifiers,
+        tag_matcher: Optional[TagMatcher] = None,
+        item_tags: Optional[Dict[str, List[str]]] = None
     ):
         self.inventory_manager = inventory_manager
         self.fleet_manager = fleet_manager
         self.path_planner = path_planner
         self.global_modifiers = global_modifiers
+        self.tag_matcher = tag_matcher
+        self.item_tags = item_tags or {}
     
     def process_task(self, task: Task) -> Tuple[TaskResult, bool]:
         """处理单个任务
@@ -126,8 +131,13 @@ class TaskProcessor:
                     return None, None, f"手动路径无效: {msg}"
                 return task.route_override, fleet, ""
             else:
-                # 自动寻路
-                path, distance = self.path_planner.find_shortest_path(task.origin, task.destination)
+                # 自动寻路（使用标签规则）
+                path, distance = self.path_planner.find_shortest_path_with_tags(
+                    task.origin, task.destination,
+                    fleet_tags=list(fleet.template.tags),
+                    item_tags=self.item_tags.get(task.item, []),
+                    tag_matcher=self.tag_matcher
+                )
                 if not path:
                     return None, None, f"无法找到从 {task.origin} 到 {task.destination} 的路径"
                 return path, fleet, ""
@@ -147,11 +157,16 @@ class TaskProcessor:
             # 选择最优运力（容量最大）
             fleet = available_fleets[0]
             
-            # 自动寻路
-            path, distance = self.path_planner.find_shortest_path(task.origin, task.destination)
+            # 自动寻路（使用标签规则）
+            path, distance = self.path_planner.find_shortest_path_with_tags(
+                task.origin, task.destination,
+                fleet_tags=list(fleet.template.tags),
+                item_tags=self.item_tags.get(task.item, []),
+                tag_matcher=self.tag_matcher
+            )
             if not path:
                 return None, None, f"无法找到从 {task.origin} 到 {task.destination} 的路径"
-            
+
             return path, fleet, ""
     
     def _lock_resources(self, task: Task, fleet_instance: FleetInstance) -> bool:
@@ -174,33 +189,43 @@ class TaskProcessor:
         """计算运输参数（时间、到达数量、损耗）"""
         # 获取路径上的边信息
         route_edges = self._get_route_edges(route)
-        
+
         # 计算总距离
         total_distance = 0.0
         for edge in route_edges:
             total_distance += edge.distance
-        
-        # 计算时间
-        travel_time = AttritionCalculator.calculate_travel_time(
-            total_distance,
+
+        # 获取标签
+        fleet_tags = list(fleet_instance.template.tags)
+        item_tags = self.item_tags.get(task.item, [])
+
+        # 计算时间（使用标签规则逐边计算）
+        travel_time = AttritionCalculator.calculate_travel_time_with_tags(
+            route_edges,
             fleet_instance.template,
-            self.global_modifiers.weather_factor
+            self.global_modifiers.weather_factor,
+            fleet_tags=fleet_tags,
+            item_tags=item_tags,
+            tag_matcher=self.tag_matcher
         )
-        
+
         loading_time = getattr(self.global_modifiers, 'load_time_hours', 1.0)
         unloading_time = getattr(self.global_modifiers, 'unload_time_hours', 1.0)
         total_time = AttritionCalculator.calculate_total_task_time(
             travel_time, loading_time, unloading_time
         )
-        
-        # 计算损耗
-        arrived_quantity, loss_quantity, loss_details = AttritionCalculator.calculate_total_loss(
+
+        # 计算损耗（使用标签规则）
+        arrived_quantity, loss_quantity, loss_details = AttritionCalculator.calculate_total_loss_with_tags(
             task.quantity,
             route_edges,
             total_distance,
-            self.global_modifiers
+            self.global_modifiers,
+            item_tags=item_tags,
+            fleet_tags=fleet_tags,
+            tag_matcher=self.tag_matcher
         )
-        
+
         # 构建损耗详情对象
         loss_detail = None
         if loss_quantity > 0:
@@ -208,7 +233,7 @@ class TaskProcessor:
                 attrition=loss_quantity,
                 cause=loss_details.get("cause", [])
             )
-        
+
         return total_time, arrived_quantity, loss_detail
     
     def _get_route_edges(self, route: List[str]) -> List[Edge]:

@@ -15,6 +15,7 @@ class Node(BaseModel):
     name: str = Field(..., description="节点名称")
     type: str = Field(..., description="节点类型: hub|outpost|village")
     capacity: float = Field(..., description="节点容量")
+    tags: List[str] = Field(default_factory=list, description="节点标签")
 
 
 class Edge(BaseModel):
@@ -27,6 +28,7 @@ class Edge(BaseModel):
     danger_level: float = Field(0.0, ge=0.0, le=1.0, description="危险等级(0-1)")
     blocked: bool = Field(False, description="是否阻断")
     one_way: bool = Field(False, description="是否单向通行")
+    tags: List[str] = Field(default_factory=list, description="路线标签")
     
     model_config = ConfigDict(populate_by_name=True)
 
@@ -75,6 +77,54 @@ class GlobalModifiers(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
+class RuleEffect(BaseModel):
+    """规则效果"""
+    speed_multiplier: float = Field(1.0, description="速度修正系数")
+    extra_attrition: float = Field(0.0, description="额外损耗")
+    blocked: bool = Field(False, description="是否阻断")
+    can_pass: Optional[bool] = Field(None, description="是否可通行")
+    can_land: Optional[bool] = Field(None, description="是否可降落")
+    can_destroy: bool = Field(False, description="是否可摧毁")
+    max_concurrent: int = Field(0, description="最大并行数 (0=无限)")
+
+    model_config = ConfigDict(extra="allow")
+
+
+class RuleCondition(BaseModel):
+    """规则条件 — 所有字段可选，AND 逻辑"""
+    edge_tags: Optional[List[str]] = Field(None, description="路线必须包含所有指定标签")
+    edge_tags_any: Optional[List[str]] = Field(None, description="路线包含任一标签")
+    edge_tags_exclude: Optional[List[str]] = Field(None, description="路线不得包含任一标签")
+    fleet_tags: Optional[List[str]] = Field(None, description="运力必须包含所有指定标签")
+    fleet_tags_any: Optional[List[str]] = Field(None, description="运力包含任一标签")
+    fleet_tags_exclude: Optional[List[str]] = Field(None, description="运力不得包含任一标签")
+    item_tags: Optional[List[str]] = Field(None, description="物资必须包含所有指定标签")
+    item_tags_any: Optional[List[str]] = Field(None, description="物资包含任一标签")
+    item_tags_exclude: Optional[List[str]] = Field(None, description="物资不得包含任一标签")
+    depot_tags: Optional[List[str]] = Field(None, description="据点必须包含所有指定标签")
+    depot_tags_exclude: Optional[List[str]] = Field(None, description="据点不得包含任一标签")
+
+    model_config = ConfigDict(extra="allow")
+
+
+class Rule(BaseModel):
+    """单条规则"""
+    id: str = Field(..., description="规则唯一标识")
+    condition: RuleCondition = Field(default_factory=RuleCondition)
+    effect: RuleEffect = Field(default_factory=RuleEffect)
+
+    model_config = ConfigDict(extra="allow")
+
+
+class RulesData(BaseModel):
+    """规则数据容器 — 来自 data/rules/*.json"""
+    edge_modifiers: List[Rule] = Field(default_factory=list, description="路况修正规则")
+    attrition_rules: List[Rule] = Field(default_factory=list, description="损耗规则")
+    movement_rules: List[Rule] = Field(default_factory=list, description="通行规则")
+
+    model_config = ConfigDict(extra="allow")
+
+
 class InputData(BaseModel):
     """输入数据模型"""
     meta: MetaData = Field(default_factory=lambda: MetaData(sim_id="default"))
@@ -83,5 +133,7 @@ class InputData(BaseModel):
     fleet_templates: Dict[str, FleetTemplate] = Field(...)
     tasks: List[Task] = Field(...)
     global_modifiers: GlobalModifiers = Field(default_factory=GlobalModifiers)
-    
+    rules: Optional[RulesData] = Field(None, description="标签驱动规则 (来自 Godot RuleEngine)")
+    item_tags: Dict[str, List[str]] = Field(default_factory=dict, description="物资名 → 标签列表")
+
     model_config = ConfigDict(extra="allow")  # 遵守无关数据容忍原则
