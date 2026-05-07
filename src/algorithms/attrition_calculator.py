@@ -185,10 +185,13 @@ class AttritionCalculator:
         total_time = 0.0
         for edge in route_edges:
             edge_tags = getattr(edge, 'tags', [])
-            effects = tag_matcher.evaluate_edge(
+            edge_effects = tag_matcher.evaluate_edge(
                 edge_tags, fleet_tags, item_tags, game_state=game_state
             )
-            sm = effects.get("speed_multiplier", 1.0)
+            move_effects = tag_matcher.evaluate_movement(
+                edge_tags, fleet_tags, [], game_state=game_state
+            )
+            sm = edge_effects.get("speed_multiplier", 1.0) * move_effects.get("speed_multiplier", 1.0)
             if sm <= 0:
                 return float("inf")
             effective_speed = fleet_template.speed * weather_factor * sm

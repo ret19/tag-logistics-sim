@@ -60,7 +60,7 @@ def _eval_game_state_condition(expr: str, game_state: Dict[str, float]) -> bool:
         evaluator = _GSCEvaluator(tokens, game_state)
         return evaluator.parse_or()
     except Exception:
-        return True  # 解析失败时放行（宽松策略）
+        return False  # 解析失败时拒绝（保守策略，对齐 Godot ConditionEvaluator）
 
 
 def _tokenize(s: str) -> List[str]:
@@ -366,8 +366,12 @@ class TagMatcher:
                 if "speed_multiplier" in effect:
                     result["speed_multiplier"] *= effect["speed_multiplier"]
                 if "max_concurrent" in effect:
-                    result["max_concurrent"] = max(result["max_concurrent"],
-                                                   effect["max_concurrent"])
+                    val = effect["max_concurrent"]
+                    if val > 0:
+                        if result["max_concurrent"] == 0:
+                            result["max_concurrent"] = val
+                        else:
+                            result["max_concurrent"] = min(result["max_concurrent"], val)
 
         return result
 

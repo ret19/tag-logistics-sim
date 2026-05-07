@@ -139,6 +139,8 @@ class TaskProcessor:
         # 3. 锁定运力和物资
         if not self._lock_resources(task, fleet_instance):
             result.status = "failed"
+            edge_ids = self._get_edge_ids_on_route(route)
+            self.fleet_manager.release_edges(edge_ids)
             return result, False
 
         # 4. 计算运输参数
@@ -224,6 +226,8 @@ class TaskProcessor:
             else:
                 # 自动寻路（使用标签规则 + movement_rules）
                 fleet_tags = list(fleet.template.tags)
+                if not self._can_access_depot(fleet_tags, task.origin):
+                    return None, None, f"运力无法从据点 {task.origin} 出发"
                 if not self._can_access_depot(fleet_tags, task.destination):
                     return None, None, f"运力无法在目标据点 {task.destination} 降落"
                 path, distance = self.path_planner.find_shortest_path_with_tags(

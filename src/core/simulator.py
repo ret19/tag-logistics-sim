@@ -26,10 +26,16 @@ class SimulationEngine:
         self.fleet_manager = FleetManager()
         
         # 初始化运力实例
-        self.fleet_by_node = self.fleet_manager.initialize_from_inventory(
-            input_data.inventory,
-            input_data.fleet_templates
-        )
+        if input_data.fleet_status:
+            self.fleet_by_node = self.fleet_manager.initialize_from_fleet_status(
+                input_data.fleet_status,
+                input_data.fleet_templates
+            )
+        else:
+            self.fleet_by_node = self.fleet_manager.initialize_from_inventory(
+                input_data.inventory,
+                input_data.fleet_templates
+            )
         
         # 初始化标签匹配器
         rules_dict = None
@@ -86,8 +92,6 @@ class SimulationEngine:
                         self.output_data.add_log("WARN", f"任务 {task.id} 进入pending状态")
                     else:
                         self.output_data.add_log("ERROR", f"任务 {task.id} 失败: {result.status}")
-                        # 添加到pending_tasks便于外部查看
-                        pending_tasks.append(task.dict())
                     
                     self.output_data.add_task_result(result)
             
@@ -100,7 +104,6 @@ class SimulationEngine:
                     route=[]
                 )
                 self.output_data.add_task_result(result)
-                pending_tasks.append(task.dict())
         
         # 3. 构建最终输出
         self._build_final_output(pending_tasks)

@@ -31,10 +31,10 @@ class FleetInstance:
 
         check_tags=False 时跳过"运输"标签检查，用于完全手动模式
         """
-        if self.state not in [FleetState.IDLE, FleetState.ASSIGNED]:
+        if self.state != FleetState.IDLE:
             return False
 
-        if check_tags and "transport" not in self.template.tags:
+        if check_tags and _TRANSPORT_TAG not in self.template.tags:
             return False
 
         if self.template.capacity < required_capacity:
@@ -65,6 +65,9 @@ class FleetInstance:
         self.state = FleetState.IDLE
         self.current_load = 0.0
         self.eta = 0.0
+
+
+_TRANSPORT_TAG = "transport"  # 宪法规定的运输能力标签
 
 
 class FleetManager:
@@ -152,8 +155,59 @@ class FleetManager:
         
         return fleet_by_node
     
+    def initialize_from_fleet_status(
+        self,
+        fleet_status: Dict[str, Any],
+        fleet_templates: Dict[str, FleetTemplate]
+    ) -> Dict[str, List[FleetInstance]]:
+        """从已有的 fleet_status 初始化运力实例（用于 tick 重算场景）
+
+        fleet_status 格式与 OutputData.fleet_status 一致：
+        {fleet_id: {template, location, state, eta, fuel_remaining}}
+        """
+        self.instances.clear()
+        self._global_counter = 0
+
+        fleet_by_node: Dict[str, List[FleetInstance]] = {}
+
+        for fleet_id, status in fleet_status.items():
+            template_name = status.get("template", "")
+            template = fleet_templates.get(template_name)
+            if not template:
+                continue
+
+            state_str = status.get("state", "idle")
+            try:
+                state = FleetState(state_str)
+            except ValueError:
+                state = FleetState.IDLE
+
+            instance = FleetInstance(
+                id=fleet_id,
+                template_name=template_name,
+                template=template,
+                location=status.get("location", ""),
+                state=state,
+                eta=status.get("eta", 0.0),
+                fuel_remaining=status.get("fuel_remaining", 100.0)
+            )
+
+            assigned_task = status.get("assigned_task_id")
+            if assigned_task:
+                instance.assigned_task_id = assigned_task
+                instance.current_load = status.get("current_load", 0.0)
+
+            self.instances[fleet_id] = instance
+
+            node = status.get("location", "unknown")
+            if node not in fleet_by_node:
+                fleet_by_node[node] = []
+            fleet_by_node[node].append(instance)
+
+        return fleet_by_node
+
     def get_available_fleets(
-        self, 
+        self,
         location: str,
         template_name: Optional[str] = None,
         required_capacity: float = 0.0,
