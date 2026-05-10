@@ -57,7 +57,7 @@ check("_has_all: empty tags, required present",
       not _has_all([], ["a"]))
 check("_has_any: one matches", _has_any(["a","b"], ["a","c"]))
 check("_has_any: none matches", not _has_any(["a","b"], ["c","d"]))
-check("_has_any: empty candidates", _has_any(["a","b"], []))
+check("_has_any: empty candidates", not _has_any(["a","b"], []))
 check("_has_any: empty tags", not _has_any([], ["a"]))
 
 

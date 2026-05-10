@@ -31,7 +31,7 @@ def _has_any(tags: List[str], candidates: List[str]) -> bool:
     for tag in candidates:
         if tag in tags:
             return True
-    return len(candidates) == 0
+    return False
 
 
 # ── game_state 表达式求值 ──
