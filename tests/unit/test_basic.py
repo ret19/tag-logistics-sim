@@ -1,22 +1,24 @@
-import json
+"""
+Test basic data structure models
+"""
 import sys
 from pathlib import Path
 
-# 添加src目录到路径
-sys.path.insert(0, str(Path(__file__).parent / "src"))
+# Add src/ to Python path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+# Now we can import from src.*
 
-# 测试基本数据结构
-print("=== 测试基本数据结构 ===")
+# Test basic data structures
+print("=== Test basic data structures ===")
 
-# 测试InputData模型
 try:
-    from models.data_models import InputData, Network, Node, Edge, FleetTemplate, Task, GlobalModifiers
-    
-    # 创建示例网络
+    from src.models.data_models import InputData, Network, Node, Edge, FleetTemplate, Task, GlobalModifiers
+
+    # Create sample network
     network = Network(
         nodes=[
-            Node(id="A", name="基地", type="hub", capacity=1000),
-            Node(id="B", name="前哨", type="outpost", capacity=500),
+            Node(id="A", name="Base Alpha", capacity=1000, tags=["hub"]),
+            Node(id="B", name="Outpost Bravo", capacity=500, tags=["outpost"]),
         ],
         edges=[
             Edge(
@@ -24,29 +26,28 @@ try:
                 from_node="A",
                 to_node="B",
                 distance=100,
-                condition=0.8,
-                danger_level=0.1,
                 blocked=False,
-                one_way=False
+                one_way=False,
+                tags=["highway"]
             )
         ]
     )
-    
-    print("✓ 网络模型创建成功")
-    
-    # 创建运力模板
+
+    print("OK Network model created")
+
+    # Create fleet templates
     fleet_templates = {
         "truck": FleetTemplate(
             speed=60,
             capacity=5,
             fuel_consume=0.3,
-            tags=["运输"]
+            tags=["transport"]
         )
     }
-    
-    print("✓ 运力模板创建成功")
-    
-    # 创建输入数据
+
+    print("OK Fleet template created")
+
+    # Create input data
     input_data = InputData(
         meta={"sim_id": "test_001"},
         network=network,
@@ -70,16 +71,17 @@ try:
         ],
         global_modifiers=GlobalModifiers()
     )
-    
-    print("✓ 输入数据模型创建成功")
-    print(f"仿真ID: {input_data.meta.sim_id}")
-    print(f"节点数量: {len(input_data.network.nodes)}")
-    print(f"边数量: {len(input_data.network.edges)}")
-    print(f"任务数量: {len(input_data.tasks)}")
-    
+
+    print("OK Input data model created")
+    print(f"  Sim ID: {input_data.meta.sim_id}")
+    print(f"  Nodes: {len(input_data.network.nodes)}")
+    print(f"  Edges: {len(input_data.network.edges)}")
+    print(f"  Tasks: {len(input_data.tasks)}")
+
 except Exception as e:
-    print(f"✗ 数据结构测试失败: {str(e)}")
+    print(f"FAIL Data structure test failed: {e}")
     import traceback
     traceback.print_exc()
+    sys.exit(1)
 
-print("\n=== 测试完成 ===")
+print("\n=== Test complete ===")

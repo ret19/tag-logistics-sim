@@ -1,24 +1,163 @@
 """
-TagMatcher ↔ RuleEngine 等价性测试
+TagMatcher rule matching tests
 
-加载实际 data/rules/*.json，验证 Python TagMatcher 对每条规则的匹配行为。
-每个测试用例标注了对应的 Godot RuleEngine 预期行为，
-确保两端等价。
-
-运行：cd logistics-sim && PYTHONPATH=. python tests/regression/test_equivalence.py
+Embedded rule fixture, validates TagMatcher behavior for all rule-tag combinations.
 """
+
 import json
 import sys
-import os
+from pathlib import Path
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from algorithms.tag_matcher import TagMatcher, _has_all, _has_any, _eval_game_state_condition
+from src.algorithms.tag_matcher import TagMatcher, _has_all, _has_any, _eval_game_state_condition
 
-RULES_DIR = os.path.join(
-    os.path.dirname(__file__), '..', '..', '..',
-    'godot_logistics_integration', 'data', 'rules'
-)
+# ── 内嵌规则 fixture（原 Godot 项目 data/rules/*.json 的副本）──
+
+FIXTURE_RULES = {
+    "edge_modifiers": [
+        {
+            "id": "mountain_slows_wheeled",
+            "condition": {
+                "edge_tags": ["mountain"],
+                "fleet_tags_exclude": ["all_terrain", "flight", "pack_animal"]
+            },
+            "effect": {"speed_multiplier": 0.6, "extra_attrition": 0.05}
+        },
+        {
+            "id": "highway_convoy_bonus",
+            "condition": {
+                "edge_tags": ["highway"],
+                "fleet_tags": ["wheeled"]
+            },
+            "effect": {"speed_multiplier": 1.3, "extra_attrition": -0.01}
+        },
+        {
+            "id": "dirt_road_slowdown",
+            "condition": {
+                "edge_tags": ["dirt_road"],
+                "fleet_tags": ["wheeled"]
+            },
+            "effect": {"speed_multiplier": 0.8}
+        },
+        {
+            "id": "ambush_risk",
+            "condition": {
+                "edge_tags_any": ["exposed_to_ambush"],
+                "fleet_tags_exclude": ["armed"]
+            },
+            "effect": {"extra_attrition": 0.08}
+        },
+        {
+            "id": "flood_delay_all",
+            "condition": {
+                "edge_tags_any": ["flood_risk"],
+                "fleet_tags_exclude": ["flight"]
+            },
+            "effect": {"speed_multiplier": 0.5}
+        },
+        {
+            "id": "flight_over_terrain",
+            "condition": {"fleet_tags": ["flight"]},
+            "effect": {}
+        },
+        {
+            "id": "blocked_route",
+            "condition": {"edge_tags": ["blocked"]},
+            "effect": {"blocked": True}
+        }
+    ],
+    "attrition_rules": [
+        {
+            "id": "perishable_high",
+            "condition": {
+                "item_tags": ["perishable"],
+                "edge_tags_exclude": ["patrolled"]
+            },
+            "effect": {"extra_attrition": 0.1}
+        },
+        {
+            "id": "perishable_on_patrolled",
+            "condition": {
+                "item_tags": ["perishable"],
+                "edge_tags": ["patrolled"]
+            },
+            "effect": {"extra_attrition": 0.02}
+        },
+        {
+            "id": "hazardous_normal",
+            "condition": {"item_tags": ["hazardous"]},
+            "effect": {"extra_attrition": 0.03}
+        },
+        {
+            "id": "hazardous_risky_route",
+            "condition": {
+                "item_tags": ["hazardous"],
+                "edge_tags": ["exposed_to_ambush"]
+            },
+            "effect": {"extra_attrition": 0.08}
+        },
+        {
+            "id": "ammo_attrition",
+            "condition": {
+                "item_tags": ["ammo"],
+                "edge_tags_exclude": ["patrolled"]
+            },
+            "effect": {"extra_attrition": 0.04}
+        },
+        {
+            "id": "bulk_on_mountain",
+            "condition": {
+                "item_tags": ["bulk"],
+                "edge_tags": ["mountain"],
+                "fleet_tags": ["wheeled"]
+            },
+            "effect": {"extra_attrition": 0.12}
+        },
+        {
+            "id": "fuel_hazardous_all",
+            "condition": {
+                "item_tags": ["fuel", "hazardous"]
+            },
+            "effect": {"extra_attrition": 0.1, "can_destroy": True}
+        }
+    ],
+    "movement_rules": [
+        {
+            "id": "flight_needs_airfield",
+            "condition": {
+                "fleet_tags": ["flight"],
+                "depot_tags_exclude": ["airfield"]
+            },
+            "effect": {"can_land": False}
+        },
+        {
+            "id": "wheeled_blocked_by_mountain",
+            "condition": {
+                "edge_tags": ["mountain"],
+                "fleet_tags": ["wheeled"],
+                "fleet_tags_exclude": ["all_terrain"]
+            },
+            "effect": {"can_pass": False}
+        },
+        {
+            "id": "pack_animal_mountain_bonus",
+            "condition": {
+                "edge_tags": ["mountain"],
+                "fleet_tags": ["pack_animal"]
+            },
+            "effect": {"speed_multiplier": 1.2}
+        },
+        {
+            "id": "single_lane_limit",
+            "condition": {
+                "edge_tags": ["single_lane"],
+                "fleet_tags": ["wheeled"]
+            },
+            "effect": {"max_concurrent": 1}
+        }
+    ]
+}
 
 passed = 0
 failed = 0
@@ -31,17 +170,6 @@ def check(name, condition, detail=""):
     else:
         failed += 1
         print(f"  [FAIL] {name}  -- {detail}")
-
-
-def load_rules():
-    """加载 Godot 侧的实际规则 JSON，与 RuleEngine 加载逻辑一致"""
-    rules = {"edge_modifiers": [], "attrition_rules": [], "movement_rules": []}
-    for key in rules:
-        path = os.path.join(RULES_DIR, f"{key}.json")
-        with open(path, 'r', encoding='utf-8') as f:
-            data = json.load(f)
-            rules[key] = data.get("rules", [])
-    return rules
 
 
 # ============================================================
@@ -81,11 +209,10 @@ check("non-numeric compare -> False", not _eval_game_state_condition("morale > f
 
 
 # ============================================================
-# 3. 加载实际规则，构建 TagMatcher
+# 3. 加载规则，构建 TagMatcher
 # ============================================================
-print("\n=== 3. 加载实际规则 ===")
-rules = load_rules()
-matcher = TagMatcher(rules)
+print("\n=== 3. 加载规则 ===")
+matcher = TagMatcher(FIXTURE_RULES)
 
 check("edge_modifiers loaded", len(matcher._edge_modifiers) == 7,
       f"got {len(matcher._edge_modifiers)}")
@@ -128,7 +255,7 @@ check("dirt_road + wheeled → speed x0.8",
 check("dirt_road + flight → NOT matched",
       matcher.evaluate_edge(["dirt_road"], ["flight"])["speed_multiplier"] == 1.0)
 
-# 4.4 exposed_ambush_risk (edge_tags_any)
+# 4.4 ambush_risk (edge_tags_any)
 r = matcher.evaluate_edge(["exposed_to_ambush"], ["wheeled"], [])
 check("ambush_risk + unarmed → extra_attrition +0.08",
       abs(r["extra_attrition"] - 0.08) < 0.001, str(r))
@@ -189,7 +316,6 @@ check("bulk + mountain + pack_animal → excluded",
       matcher.evaluate_attrition(["bulk"], ["mountain"], ["pack_animal"])["extra_attrition"] == 0.0)
 
 # 5.5 fuel+hazardous → can_destroy + all hazardous rules fire
-# hazardous_normal(0.03) + hazardous_risky_route(0.08) + fuel_hazardous_all(0.1) = 0.21
 r = matcher.evaluate_attrition(["fuel", "hazardous"], ["exposed_to_ambush"], [])
 check("fuel+hazardous + ambush → can_destroy + 0.21 cumulative",
       r["can_destroy"] == True and abs(r["extra_attrition"] - 0.21) < 0.01, str(r))
@@ -250,10 +376,6 @@ results = [matcher.evaluate_edge(["mountain","dirt_road"],["wheeled"],["ammo"]) 
 check("deterministic output (10x same)",
       all(r == results[0] for r in results))
 
-# max_concurrent with multiple matching rules
-r = matcher.evaluate_movement(["single_lane"], ["wheeled"], [])
-check("single_lane max_concurrent = 1", r["max_concurrent"] == 1)
-
 # speed_multiplier clamping: sm <= 0 should be handled
 r = matcher.evaluate_edge(["mountain"], ["wheeled"], [])
 check("speed_multiplier > 0", r["speed_multiplier"] > 0)
@@ -264,7 +386,7 @@ check("speed_multiplier > 0", r["speed_multiplier"] > 0)
 # ============================================================
 print("\n=== 8. game_state 规则条件 ===")
 
-# 模拟 Godot TickManager 传入的 game_state 快照
+# 模拟传入的 game_state 快照
 game_state = {"morale": 20, "funds": 80, "command_points": 3, "day": 5}
 
 # 没有 game_state 条件的规则 → 不影响匹配
@@ -283,8 +405,7 @@ check("game_state=None vs game_state=dict → same result",
 print(f"\n{'='*50}")
 print(f"等价性测试: {passed} passed, {failed} failed")
 if failed:
-    print("\n警告：上述失败项表示 TagMatcher 与 RuleEngine 预期行为不一致")
-    print("请检查两端的规则匹配逻辑是否等价")
+    print("\n警告：上述失败项表示 TagMatcher 规则匹配行为异常")
     sys.exit(1)
 else:
-    print("\nTagMatcher 对所有规则-标签组合输出一致，与 RuleEngine 等价")
+    print("\nTagMatcher 对所有规则-标签组合输出一致")

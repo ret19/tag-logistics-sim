@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-物流仿真WEB服务器
-为Godot提供REST API接口，运行物流仿真并返回结果
+物流仿真 WEB 服务器
+提供 REST API，运行物流仿真并返回结果
 """
 import json
 import sys
@@ -235,9 +235,8 @@ class SimulationManager:
 @app.route('/api/status', methods=['GET'])
 def get_status():
     """获取服务器状态"""
-    cleanup_thread = threading.Thread(target=SimulationManager.cleanup_old_results)
-    cleanup_thread.daemon = True
-    cleanup_thread.start()
+    # Periodic cleanup triggered on status check
+    SimulationManager.cleanup_old_results()
 
     with results_lock:
         return jsonify({
@@ -392,10 +391,9 @@ def internal_error(error):
 
 
 def cleanup_on_exit():
-    """退出时清理临时文件"""
+    """退出时清理"""
     try:
-        # 清理临时目录（可选，可根据需求调整）
-        # 注意：实际应用中可能需要保留临时文件用于调试
+        _executor.shutdown(wait=False)
         logger.info("执行退出清理...")
     except Exception as e:
         logger.error(f"清理异常: {str(e)}")

@@ -5,6 +5,7 @@ from datetime import datetime
 
 class MetaData(BaseModel):
     """元数据模型"""
+    model_config = ConfigDict(extra="allow")
     sim_id: str = Field(..., description="外部传入的唯一标识，用于日志追踪")
     timestamp: Optional[datetime] = Field(None, description="可选的时间戳")
 
@@ -13,7 +14,6 @@ class Node(BaseModel):
     """节点模型"""
     id: str = Field(..., description="节点唯一标识")
     name: str = Field(..., description="节点名称")
-    type: str = Field(..., description="节点类型: hub|outpost|village")
     capacity: float = Field(..., description="节点容量")
     tags: List[str] = Field(default_factory=list, description="节点标签")
 
@@ -24,13 +24,11 @@ class Edge(BaseModel):
     from_node: str = Field(..., alias="from", description="起点节点ID")
     to_node: str = Field(..., alias="to", description="终点节点ID")
     distance: float = Field(..., description="距离(km)")
-    condition: float = Field(..., ge=0.0, le=1.0, description="道路状况(0-1)")
-    danger_level: float = Field(0.0, ge=0.0, le=1.0, description="危险等级(0-1)")
     blocked: bool = Field(False, description="是否阻断")
     one_way: bool = Field(False, description="是否单向通行")
     tags: List[str] = Field(default_factory=list, description="路线标签")
     
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, extra="allow")
 
 
 class Network(BaseModel):
@@ -117,7 +115,7 @@ class Rule(BaseModel):
 
 
 class RulesData(BaseModel):
-    """规则数据容器 — 来自 data/rules/*.json"""
+    """规则数据容器"""
     edge_modifiers: List[Rule] = Field(default_factory=list, description="路况修正规则")
     attrition_rules: List[Rule] = Field(default_factory=list, description="损耗规则")
     movement_rules: List[Rule] = Field(default_factory=list, description="通行规则")
@@ -133,8 +131,9 @@ class InputData(BaseModel):
     fleet_templates: Dict[str, FleetTemplate] = Field(...)
     tasks: List[Task] = Field(...)
     global_modifiers: GlobalModifiers = Field(default_factory=GlobalModifiers)
-    rules: Optional[RulesData] = Field(None, description="标签驱动规则 (来自 Godot RuleEngine)")
+    rules: Optional[RulesData] = Field(None, description="标签驱动规则")
     item_tags: Dict[str, List[str]] = Field(default_factory=dict, description="物资名 → 标签列表")
-    game_state: Dict[str, float] = Field(default_factory=dict, description="Godot GameState 数值快照 (morale/funds/command_points/day/flag:xxx)")
+    game_state: Dict[str, float] = Field(default_factory=dict, description="全局状态变量（morale/funds/day 等）")
+    fleet_status: Optional[Dict[str, Any]] = Field(None, description="当前运力状态快照")
 
     model_config = ConfigDict(extra="allow")  # 遵守无关数据容忍原则

@@ -7,27 +7,27 @@
     "nodes": [
       {
         "id": "node_A",
-        "name": "主基地",
-        "type": "hub",
-        "capacity": 15000
+        "name": "Main Base",
+        "capacity": 15000,
+        "tags": ["hub"]
       },
       {
         "id": "node_B",
-        "name": "北部前哨",
-        "type": "outpost", 
-        "capacity": 4000
+        "name": "Northern Outpost",
+        "capacity": 4000,
+        "tags": ["outpost"]
       },
       {
         "id": "node_C",
-        "name": "南部前哨",
-        "type": "outpost",
-        "capacity": 4000
+        "name": "Southern Outpost",
+        "capacity": 4000,
+        "tags": ["outpost"]
       },
       {
         "id": "node_D",
-        "name": "东部村庄",
-        "type": "village",
-        "capacity": 1500
+        "name": "Eastern Village",
+        "capacity": 1500,
+        "tags": ["village"]
       }
     ],
     "edges": [
@@ -36,40 +36,36 @@
         "from": "node_A",
         "to": "node_B",
         "distance": 100.0,
-        "condition": 0.9,
-        "danger_level": 0.0,
         "blocked": false,
-        "one_way": false
+        "one_way": false,
+        "tags": ["highway"]
       },
       {
         "id": "edge_AC",
         "from": "node_A",
         "to": "node_C",
         "distance": 120.0,
-        "condition": 0.7,
-        "danger_level": 0.2,
         "blocked": false,
-        "one_way": false
+        "one_way": false,
+        "tags": ["dirt_road"]
       },
       {
         "id": "edge_BD",
         "from": "node_B",
         "to": "node_D",
         "distance": 80.0,
-        "condition": 0.5,
-        "danger_level": 0.4,
         "blocked": false,
-        "one_way": false
+        "one_way": false,
+        "tags": ["dirt_road"]
       },
       {
         "id": "edge_CD",
         "from": "node_C",
         "to": "node_D",
         "distance": 90.0,
-        "condition": 0.6,
-        "danger_level": 0.3,
         "blocked": false,
-        "one_way": false
+        "one_way": false,
+        "tags": ["dirt_road"]
       }
     ]
   },
@@ -92,13 +88,13 @@
       "speed": 60.0,
       "capacity": 5.0,
       "fuel_consume": 0.3,
-      "tags": ["轮式", "运输"]
+      "tags": ["wheeled", "transport"]
     },
     "jeep_wrangler": {
       "speed": 80.0,
       "capacity": 1.0,
       "fuel_consume": 0.5,
-      "tags": ["轮式", "运输", "快速"]
+      "tags": ["wheeled", "transport", "fast"]
     }
   },
   "tasks": [

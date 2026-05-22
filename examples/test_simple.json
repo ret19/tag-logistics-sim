@@ -7,21 +7,21 @@
     "nodes": [
       {
         "id": "node_A",
-        "name": "巴格拉姆基地",
-        "type": "hub",
-        "capacity": 10000
+        "name": "Bagram Base",
+        "capacity": 10000,
+        "tags": ["hub"]
       },
       {
-        "id": "node_B", 
-        "name": "前哨站",
-        "type": "outpost",
-        "capacity": 5000
+        "id": "node_B",
+        "name": "Outpost",
+        "capacity": 5000,
+        "tags": ["outpost"]
       },
       {
         "id": "node_C",
-        "name": "村庄",
-        "type": "village",
-        "capacity": 2000
+        "name": "Village",
+        "capacity": 2000,
+        "tags": ["village"]
       }
     ],
     "edges": [
@@ -30,37 +30,34 @@
         "from": "node_A",
         "to": "node_B",
         "distance": 120.5,
-        "condition": 0.8,
-        "danger_level": 0.1,
         "blocked": false,
-        "one_way": false
+        "one_way": false,
+        "tags": ["highway"]
       },
       {
         "id": "edge_BC",
         "from": "node_B",
         "to": "node_C",
         "distance": 80.3,
-        "condition": 0.6,
-        "danger_level": 0.3,
         "blocked": false,
-        "one_way": false
+        "one_way": false,
+        "tags": ["dirt_road"]
       },
       {
         "id": "edge_AC",
         "from": "node_A",
         "to": "node_C",
         "distance": 180.0,
-        "condition": 0.4,
-        "danger_level": 0.5,
         "blocked": false,
-        "one_way": false
+        "one_way": false,
+        "tags": ["mountain"]
       }
     ]
   },
   "inventory": {
     "node_A": {
       "supplies": {
-        "ammo_762": 5000,
+        "ammo_762": 50,
         "fuel": 10000,
         "food": 2000
       },
@@ -85,13 +82,13 @@
       "speed": 60.0,
       "capacity": 5.0,
       "fuel_consume": 0.3,
-      "tags": ["轮式", "运输"]
+      "tags": ["wheeled", "transport"]
     },
     "helo_uh60": {
       "speed": 250.0,
       "capacity": 2.0,
       "fuel_consume": 2.5,
-      "tags": ["飞行", "运输", "北约"]
+      "tags": ["flight", "transport"]
     }
   },
   "tasks": [
@@ -99,7 +96,7 @@
       "id": "task_001",
       "type": "supply",
       "item": "ammo_762",
-      "quantity": 1000,
+      "quantity": 4,
       "origin": "node_A",
       "destination": "node_C",
       "priority": 1,

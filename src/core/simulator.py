@@ -88,7 +88,7 @@ class SimulationEngine:
                     self.output_data.add_log("INFO", f"任务 {task.id} 完成")
                 else:
                     if result.status == "pending":
-                        pending_tasks.append(task.dict())
+                        pending_tasks.append(task.model_dump())
                         self.output_data.add_log("WARN", f"任务 {task.id} 进入pending状态")
                     else:
                         self.output_data.add_log("ERROR", f"任务 {task.id} 失败: {result.status}")
@@ -145,7 +145,7 @@ def run_simulation(input_dict: Dict[str, Any]) -> Dict[str, Any]:
         output_data = engine.run()
         
         # 返回字典格式
-        return output_data.dict()
+        return output_data.model_dump()
     
     except Exception as e:
         # 返回错误信息

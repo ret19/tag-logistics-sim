@@ -1,4 +1,6 @@
 networkx>=3.0
-numpy>=1.24.0
 pydantic>=2.0.0
 typing-extensions>=4.0.0
+# optional: web API
+# flask>=2.3.0
+# flask-cors>=4.0.0

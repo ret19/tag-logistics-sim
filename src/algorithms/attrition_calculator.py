@@ -10,21 +10,12 @@ class AttritionCalculator:
         edge: Edge,
         modifiers: GlobalModifiers
     ) -> float:
-        """计算单边损耗率（每百公里）
+        """计算单边基础损耗率（每百公里）
 
-        根据规范文档§4.3.1公式:
-        loss_rate_per_100km = attrition_base * (1 + danger_level) * (1 - condition * weight)
-        可通过 global_modifiers 配置上限和权重
+        loss_rate_per_100km = attrition_base
+        具体修正由标签规则（TagMatcher）提供。
         """
-        base_rate = modifiers.attrition_base
-        condition_weight = getattr(modifiers, 'attrition_condition_weight', 0.5)
-        loss_limit = getattr(modifiers, 'attrition_limit', 0.3)
-
-        danger_factor = 1.0 + edge.danger_level
-        condition_factor = 1.0 - edge.condition * condition_weight
-
-        loss_rate = base_rate * danger_factor * condition_factor
-        return min(loss_rate, loss_limit)
+        return modifiers.attrition_base
 
     @staticmethod
     def calculate_total_loss(
@@ -58,8 +49,8 @@ class AttritionCalculator:
             edge_loss_ratio = loss_rate_per_100km * (edge.distance / 100.0)
             total_loss_ratio += edge_loss_ratio
 
-        # 限制总损耗比例（防止超过100%）
-        total_loss_ratio = min(total_loss_ratio, 0.99)
+        # 限制总损耗比例（使用全局修正因子的上限）
+        total_loss_ratio = min(total_loss_ratio, modifiers.attrition_limit)
 
         # 计算损耗数量
         loss_quantity = sent_quantity * total_loss_ratio
@@ -68,8 +59,6 @@ class AttritionCalculator:
         # 构建损耗原因
         if total_loss_ratio > 0:
             loss_details["cause"].append("road_condition")
-            if any(e.danger_level > 0.5 for e in route_edges):
-                loss_details["cause"].append("danger")
 
         loss_details["attrition"] = loss_quantity
 
@@ -107,10 +96,16 @@ class AttritionCalculator:
 
         for edge in route_edges:
             edge_tags = getattr(edge, 'tags', [])
+            # Tier 1: edge_modifiers extra_attrition (道路自身损耗)
+            edge_effects = tag_matcher.evaluate_edge(
+                edge_tags, fleet_tags, item_tags, game_state=game_state
+            )
+            # Tier 2: attrition_rules extra_attrition (货物相关损耗)
             attrition_effects = tag_matcher.evaluate_attrition(
                 item_tags, edge_tags, fleet_tags, game_state=game_state
             )
-            extra = attrition_effects.get("extra_attrition", 0.0)
+            extra = (edge_effects.get("extra_attrition", 0.0) +
+                     attrition_effects.get("extra_attrition", 0.0))
 
             # 基础损耗 + 标签修正
             base_loss = AttritionCalculator.calculate_edge_loss_rate(edge, modifiers)
@@ -128,8 +123,8 @@ class AttritionCalculator:
         if not loss_details["cause"] and total_loss_ratio > 0:
             loss_details["cause"].append("road_condition")
 
-        # 限制总损耗比例
-        total_loss_ratio = min(total_loss_ratio, 0.99)
+        # 限制总损耗比例（使用全局修正因子的上限）
+        total_loss_ratio = min(total_loss_ratio, modifiers.attrition_limit)
 
         loss_quantity = sent_quantity * total_loss_ratio
         arrived_quantity = sent_quantity - loss_quantity

@@ -1,4 +1,4 @@
-from typing import List, Tuple, Optional, Dict, Callable
+from typing import List, Tuple, Optional, Dict
 import networkx as nx
 from networkx.classes.function import restricted_view
 from ..models.data_models import Network, Edge
@@ -30,8 +30,6 @@ class PathPlanner:
             G.add_edge(edge.from_node, edge.to_node,
                       weight=weight,
                       distance=edge.distance,
-                      condition=edge.condition,
-                      danger_level=edge.danger_level,
                       edge_id=edge.id,
                       edge_tags=edge_tags)
 
@@ -40,8 +38,6 @@ class PathPlanner:
                 G.add_edge(edge.to_node, edge.from_node,
                           weight=weight,
                           distance=edge.distance,
-                          condition=edge.condition,
-                          danger_level=edge.danger_level,
                           edge_id=edge.id,
                           edge_tags=edge_tags)
 
@@ -50,13 +46,12 @@ class PathPlanner:
     def _calculate_edge_weight(self, edge: Edge) -> float:
         """计算边权重
 
-        根据规范文档§4.1: weight = distance / condition
-        condition为0时，权重设为无穷大
+        权重 = 距离，距离 <= 0 时设为无穷大
         """
-        if edge.condition <= 0:
+        if edge.distance <= 0:
             return float("inf")
 
-        return edge.distance / edge.condition
+        return edge.distance
 
     def find_shortest_path(self, start: str, end: str) -> Tuple[List[str], float]:
         """寻找最短路径（不使用标签规则，向后兼容）
@@ -157,6 +152,10 @@ class PathPlanner:
             return path, total_distance
         except (nx.NetworkXNoPath, nx.NodeNotFound):
             return [], float("inf")
+        finally:
+            # 清理临时边权重，防止多次调用间状态污染
+            for u, v in self.graph.edges():
+                self.graph[u][v].pop(edge_key, None)
     
     def validate_manual_route(self, route: List[str]) -> Tuple[bool, str]:
         """验证手动指定的路径

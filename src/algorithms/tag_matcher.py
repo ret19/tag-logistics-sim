@@ -1,21 +1,22 @@
 """
-标签匹配引擎 — Python 等价实现 RuleEngine.gd
+标签驱动规则匹配引擎
 
-所有规则定义在 data/rules/*.json 中（Godot 侧），此模块是解释器。
-与 Godot 端保持逻辑等价，确保"预判 = 结算"。
+三层裁决：
+  1. movement_rules  — 能不能走（can_pass / can_land / max_concurrent）
+  2. edge_modifiers  — 走多快、路上损耗（speed_multiplier / extra_attrition）
+  3. attrition_rules — 货损多少、货会不会被毁（extra_attrition / can_destroy）
+
+所有规则以 dict 格式传入，JSON 结构。条件支持 tags / tags_any / tags_exclude
+以及可选的 game_state 表达式（如 "morale < 30 and day > 5"）。
 
 用法:
     from .tag_matcher import TagMatcher
     matcher = TagMatcher(rules)
     result = matcher.evaluate_edge(edge_tags, fleet_tags, item_tags)
     # → {"speed_multiplier": 0.6, "extra_attrition": 0.05, "blocked": False}
-
-规则 condition 支持可选的 game_state 字段（字符串表达式）：
-    "game_state": "morale < 30"  或  "funds >= 100 and command_points > 0"
 """
 
 from typing import List, Dict, Optional, Any
-import re
 
 
 def _has_all(tags: List[str], required: List[str]) -> bool:
@@ -45,7 +46,7 @@ _OPS = [(">=", lambda a, b: a >= b),
 
 
 def _eval_game_state_condition(expr: str, game_state: Dict[str, float]) -> bool:
-    """简单表达式求值器 — 等价于 Godot ConditionEvaluator 的子集。
+    """表达式求值器
 
     支持: and / or / not / 括号 / 比较运算符
     变量名直接映射 game_state dict 的键。
@@ -190,7 +191,7 @@ class _GSCEvaluator:
 
 
 class TagMatcher:
-    """标签驱动规则匹配器 — 等价于 Godot RuleEngine"""
+    """标签驱动规则匹配器"""
 
     def __init__(self, rules: Optional[Dict[str, Any]] = None):
         """
@@ -213,8 +214,8 @@ class TagMatcher:
                          item_tags: List[str], game_state: Optional[Dict] = None) -> bool:
         """通用条件匹配（用于 edge_modifiers 和 attrition_rules）
 
-        所有指定字段必须同时满足（AND 逻辑），与 RuleEngine._match_condition() 等价。
-        新增：game_state 表达式求值。
+        所有指定字段必须同时满足（AND 逻辑）。
+        game_state 表达式在条件中指定时进行求值。
         """
         if cond.get("edge_tags") and not _has_all(edge_tags, cond["edge_tags"]):
             return False
@@ -245,8 +246,7 @@ class TagMatcher:
                                depot_tags: List[str], game_state: Optional[Dict] = None) -> bool:
         """条件匹配（含 depot_tags，用于 movement_rules）
 
-        与 RuleEngine._match_condition_depot() 等价。
-        新增：game_state 表达式求值。
+        game_state 表达式在条件中指定时进行求值。
         """
         if cond.get("edge_tags") and not _has_all(edge_tags, cond["edge_tags"]):
             return False
@@ -275,9 +275,8 @@ class TagMatcher:
     def evaluate_edge(self, edge_tags: List[str], fleet_tags: List[str],
                       item_tags: Optional[List[str]] = None,
                       game_state: Optional[Dict] = None) -> Dict[str, Any]:
-        """评估一条路线的旅行效果。
+        """评估一条路线的效果（edge_modifiers 规则）。
 
-        等价于 RuleEngine.evaluate_edge()
         返回: {speed_multiplier: float, extra_attrition: float, blocked: bool}
         """
         if item_tags is None:
@@ -305,9 +304,8 @@ class TagMatcher:
     def evaluate_attrition(self, item_tags: List[str], edge_tags: List[str],
                            fleet_tags: Optional[List[str]] = None,
                            game_state: Optional[Dict] = None) -> Dict[str, Any]:
-        """评估运输物资的损耗。
+        """评估运输物资的损耗（attrition_rules 规则）。
 
-        等价于 RuleEngine.evaluate_attrition()
         返回: {extra_attrition: float, can_destroy: bool}
         """
         if fleet_tags is None:
@@ -332,9 +330,7 @@ class TagMatcher:
     def evaluate_movement(self, edge_tags: List[str], fleet_tags: List[str],
                           depot_tags: Optional[List[str]] = None,
                           game_state: Optional[Dict] = None) -> Dict[str, Any]:
-        """检查运力能否通过指定路线。
-
-        等价于 RuleEngine.evaluate_movement()
+        """检查运力能否通过指定路线/据点（movement_rules 规则）。
 
         depot_tags=None 或不提供 → 仅评估边级规则（can_pass/speed）
         depot_tags 非空 → 同时评估据点级规则（can_land）

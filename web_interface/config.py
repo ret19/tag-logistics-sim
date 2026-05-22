@@ -29,9 +29,6 @@ class Config:
     INPUT_FILE_PATTERN = 'sim_input_{timestamp}.json'
     OUTPUT_FILE_PATTERN = 'sim_output_{timestamp}.json'
 
-    # Godot项目路径（如果存在）
-    GODOT_PROJECT_PATH = PROJECT_ROOT.parent / 'godot_project'
-
     # 日志配置
     LOG_LEVEL = logging.INFO
     LOG_FORMAT = '%(asctime)s - %(name)s - %(levelname)s - %(message)s'

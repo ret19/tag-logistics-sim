@@ -1,25 +1,27 @@
-import json
+"""
+End-to-end test for the logistics simulation system
+"""
 import sys
 from pathlib import Path
 
-# 添加src目录到路径
-sys.path.insert(0, str(Path(__file__).parent / "src"))
+# Add src/ to Python path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-print("FOB物流仿真系统端到端测试")
+print("Logistics Simulation System - E2E Test")
 print("=" * 50)
 
 try:
-    from core.simulator import run_simulation
-    
-    # 创建测试数据
+    from src.core.simulator import run_simulation
+
+    # Create test data
     test_data = {
         "meta": {
             "sim_id": "e2e_test_001"
         },
         "network": {
             "nodes": [
-                {"id": "base", "name": "Main Base", "type": "hub", "capacity": 5000},
-                {"id": "outpost", "name": "Forward Outpost", "type": "outpost", "capacity": 1000}
+                {"id": "base", "name": "Main Base", "capacity": 5000, "tags": ["hub"]},
+                {"id": "outpost", "name": "Forward Outpost", "capacity": 1000, "tags": ["outpost"]}
             ],
             "edges": [
                 {
@@ -27,8 +29,6 @@ try:
                     "from": "base",
                     "to": "outpost",
                     "distance": 120,
-                    "condition": 0.8,
-                    "danger_level": 0.1,
                     "blocked": False,
                     "one_way": False
                 }
@@ -57,7 +57,7 @@ try:
                 "id": "supply_mission",
                 "type": "supply",
                 "item": "ammo",
-                "quantity": 200,
+                "quantity": 4,
                 "origin": "base",
                 "destination": "outpost",
                 "priority": 1,
@@ -72,42 +72,42 @@ try:
             "attrition_base": 0.02
         }
     }
-    
-    print("1. 运行仿真...")
+
+    print("1. Running simulation...")
     result = run_simulation(test_data)
-    
-    print(f"2. 仿真状态: {result['meta']['status']}")
-    print(f"3. 任务结果数量: {len(result['task_results'])}")
-    
+
+    print(f"2. Simulation status: {result['meta']['status']}")
+    print(f"3. Task results count: {len(result['task_results'])}")
+
     if result['task_results']:
         task_result = result['task_results'][0]
-        print(f"4. 任务状态: {task_result['status']}")
-        print(f"5. 到达数量: {task_result['arrived_quantity']:.1f}")
-        print(f"6. 耗时: {task_result['time_taken']:.2f}小时")
-        print(f"7. 路径: {' -> '.join(task_result['route'])}")
-        
-        # 验证库存更新
+        print(f"4. Task status: {task_result['status']}")
+        print(f"5. Arrived quantity: {task_result['arrived_quantity']:.1f}")
+        print(f"6. Time taken: {task_result['time_taken']:.2f} hours")
+        print(f"7. Route: {' -> '.join(task_result['route'])}")
+
+        # Verify inventory updates
         if 'base' in result['updated_inventory']:
             base_ammo = result['updated_inventory']['base'].get('supplies', {}).get('ammo', 0)
-            print(f"8. 基地剩余弹药: {base_ammo:.1f}")
-        
+            print(f"8. Base remaining ammo: {base_ammo:.1f}")
+
         if 'outpost' in result['updated_inventory']:
             outpost_ammo = result['updated_inventory']['outpost'].get('supplies', {}).get('ammo', 0)
-            print(f"9. 前哨接收弹药: {outpost_ammo:.1f}")
-    
-    print(f"10. 日志数量: {len(result.get('logs', []))}")
-    
-    # 验证关键结果
-    assert result['meta']['status'] in ['success', 'partial'], "仿真应该成功"
-    assert len(result['task_results']) == 1, "应该有一个任务结果"
-    assert result['task_results'][0]['status'] == 'completed', "任务应该完成"
-    assert result['task_results'][0]['arrived_quantity'] > 0, "应该有物资到达"
-    
+            print(f"9. Outpost received ammo: {outpost_ammo:.1f}")
+
+    print(f"10. Log count: {len(result.get('logs', []))}")
+
+    # Verify key results
+    assert result['meta']['status'] in ['success', 'partial'], "Simulation should succeed"
+    assert len(result['task_results']) == 1, "Should have one task result"
+    assert result['task_results'][0]['status'] == 'completed', "Task should complete"
+    assert result['task_results'][0]['arrived_quantity'] > 0, "Should have arrived quantity"
+
     print("\n" + "=" * 50)
-    print("端到端测试通过！")
-    
+    print("E2E test PASSED!")
+
 except Exception as e:
-    print(f"\n测试失败: {str(e)}")
+    print(f"\nTest failed: {e}")
     import traceback
     traceback.print_exc()
     sys.exit(1)

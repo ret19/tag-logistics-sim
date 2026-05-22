@@ -1,4 +1,5 @@
 from typing import Dict, List, Optional, Tuple, Any
+import logging
 from ..models.data_models import Task, FleetTemplate, Edge, GlobalModifiers
 from ..models.fleet_manager import FleetInstance, FleetManager
 from ..models.output_models import TaskResult, LossDetail
@@ -6,7 +7,8 @@ from .inventory_manager import InventoryManager
 from ..algorithms.path_planner import PathPlanner
 from ..algorithms.attrition_calculator import AttritionCalculator
 from ..algorithms.tag_matcher import TagMatcher
-import copy
+
+_logger = logging.getLogger(__name__)
 
 
 class TaskProcessor:
@@ -37,6 +39,16 @@ class TaskProcessor:
 
     # ==================== depot 访问 & 边并发 ====================
 
+    def _build_edge_map(self):
+        """构建 (from, to) → Edge 的查找表"""
+        edge_map = {}
+        for edge in self.path_planner.network.edges:
+            key = (edge.from_node, edge.to_node)
+            edge_map[key] = edge
+            if not edge.one_way:
+                edge_map[(edge.to_node, edge.from_node)] = edge
+        return edge_map
+
     def _can_access_depot(self, fleet_tags: List[str], depot_id: str) -> bool:
         """检查运力能否在指定据点起降（movement_rules can_land）"""
         if self.tag_matcher is None or not self.tag_matcher.has_rules:
@@ -59,18 +71,12 @@ class TaskProcessor:
     def _get_edge_ids_on_route(self, route: List[str]) -> List[str]:
         """获取路径上每条边的 edge_id"""
         edge_ids = []
-        edge_map = {}
-        for edge in self.path_planner.network.edges:
-            key = (edge.from_node, edge.to_node)
-            edge_map[key] = edge.id
-            if not edge.one_way:
-                edge_map[(edge.to_node, edge.from_node)] = edge.id
-
+        edge_map = self._build_edge_map()
         for i in range(len(route) - 1):
             u, v = route[i], route[i + 1]
-            eid = edge_map.get((u, v))
-            if eid:
-                edge_ids.append(eid)
+            edge = edge_map.get((u, v))
+            if edge:
+                edge_ids.append(edge.id)
         return edge_ids
 
     def _check_edge_capacity(self, route: List[str], fleet: FleetInstance) -> bool:
@@ -78,13 +84,7 @@ class TaskProcessor:
         if self.tag_matcher is None or not self.tag_matcher.has_rules:
             return True
 
-        edge_map = {}
-        for edge in self.path_planner.network.edges:
-            key = (edge.from_node, edge.to_node)
-            edge_map[key] = edge
-            if not edge.one_way:
-                edge_map[(edge.to_node, edge.from_node)] = edge
-
+        edge_map = self._build_edge_map()
         fleet_tags = list(fleet.template.tags)
         for i in range(len(route) - 1):
             u, v = route[i], route[i + 1]
@@ -161,8 +161,10 @@ class TaskProcessor:
         result.fleet_instance_used = fleet_instance.id
         result.loss_details = loss_details if success else None
 
-        if not success and result.status == "failed":
-            # 任务失败，退还款物资并重置运力状态
+        if not success:
+            # 任务失败：释放边容量、退还款物资、重置运力状态
+            edge_ids = self._get_edge_ids_on_route(route)
+            self.fleet_manager.release_edges(edge_ids)
             self.inventory_manager.refund_supply(task.origin, task.item, task.quantity)
             fleet_instance.complete_task()
 
@@ -361,24 +363,14 @@ class TaskProcessor:
     def _get_route_edges(self, route: List[str]) -> List[Edge]:
         """获取路径上的边信息"""
         edges = []
-
-        # 构建边查找表
-        edge_map = {}
-        for edge in self.path_planner.network.edges:
-            key = (edge.from_node, edge.to_node)
-            edge_map[key] = edge
-            if not edge.one_way:
-                key_rev = (edge.to_node, edge.from_node)
-                edge_map[key_rev] = edge
-
+        edge_map = self._build_edge_map()
         for i in range(len(route) - 1):
             u, v = route[i], route[i + 1]
             edge = edge_map.get((u, v))
             if edge:
                 edges.append(edge)
             else:
-                print(f"[WARN] 路径段 ({u} -> {v}) 缺少边定义，损耗计算将跳过此段")
-
+                _logger.warning("路径段 (%s -> %s) 缺少边定义，损耗计算将跳过此段", u, v)
         return edges
 
     def _execute_transport(
