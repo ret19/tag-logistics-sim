@@ -4,6 +4,8 @@ Tag-driven logistics simulation engine — path planning, attrition, fleet sched
 
 **Zero code extensions.** Add new terrain, fleet types, or cargo categories by writing JSON rules.
 
+Originally developed as the simulation backend for a Godot-based game. Extracted and released as a standalone engine.
+
 ## Install
 
 ```bash
